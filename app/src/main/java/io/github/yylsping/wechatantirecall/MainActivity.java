@@ -106,16 +106,20 @@ public final class MainActivity extends Activity {
 
     private String buildStatus() {
         String installed;
+        String supportStatus;
         try {
             PackageInfo info = getPackageManager().getPackageInfo("com.tencent.mm", 0);
             long versionCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? info.getLongVersionCode() : info.versionCode;
             installed = info.versionName + " (" + versionCode + ")";
+            supportStatus = WeChatAntiRecall.findVersionSpec(info.versionName, versionCode) != null
+                    ? "已适配" : "未适配";
         } catch (PackageManager.NameNotFoundException e) {
             installed = "未安装";
+            supportStatus = "未安装";
         }
-        return "目标微信：8.0.69 (3022)\n"
-                + "当前微信：" + installed + "\n\n"
+        return "支持微信：" + WeChatAntiRecall.supportedVersionsSummary() + "\n"
+                + "当前微信：" + installed + "（" + supportStatus + "）\n\n"
                 + "启用方法：\n"
                 + "1. 在 LSPosed 中启用本模块；\n"
                 + "2. 作用域仅勾选微信；\n"

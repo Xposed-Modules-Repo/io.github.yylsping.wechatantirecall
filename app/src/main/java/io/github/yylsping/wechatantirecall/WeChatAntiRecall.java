@@ -28,13 +28,118 @@ import io.github.libxposed.api.XposedModule;
 import io.github.libxposed.api.XposedModuleInterface.ModuleLoadedParam;
 import io.github.libxposed.api.XposedModuleInterface.PackageReadyParam;
 
-/** Modern libxposed API 102 entry point for WeChat 8.0.69. */
+/** Modern libxposed API 102 entry point for supported WeChat versions. */
 public final class WeChatAntiRecall extends XposedModule {
     static final String TARGET_PACKAGE = "com.tencent.mm";
-    static final String SUPPORTED_VERSION = "8.0.69";
-    static final long SUPPORTED_VERSION_CODE = 3022L;
     static final String CLICK_TEXT = "\u4e00\u6761\u6d88\u606f";
     static final String LOCATOR_PREFIX = "wechat-antirecall://locate?localId=";
+
+    static final VersionSpec[] SUPPORTED_VERSIONS = {
+            new VersionSpec(
+                    "8.0.69",
+                    3022L,
+                    "com.tencent.mm.storage.y8",
+                    "com.tencent.mm.storage.a9",
+                    "iy0.c9",
+                    "iy0.v9",
+                    "iy0.u",
+                    "com.tencent.mm.modelbase.p0",
+                    "com.tencent.mm.pluginsdk.ui.span.z0",
+                    "com.tencent.mm.ui.chatting.viewitems.xo",
+                    "n95.d",
+                    "com.tencent.mm.autogen.events.ScrollChattingUIConversationListEvent",
+                    "b",
+                    "v",
+                    "f3",
+                    "U2",
+                    "E0",
+                    "j",
+                    "Q0",
+                    "f2",
+                    "L0",
+                    "I1",
+                    "h1",
+                    "i1",
+                    "n1",
+                    "D1",
+                    "w3",
+                    "z1",
+                    "x",
+                    "g",
+                    "a",
+                    "d",
+                    "b",
+                    "b",
+                    "c",
+                    "g",
+                    "a",
+                    null,
+                    "b",
+                    "e"
+            ),
+            new VersionSpec(
+                    "8.0.80",
+                    3202L,
+                    "com.tencent.mm.storage.f9",
+                    "com.tencent.mm.storage.g9",
+                    "c61.h9",
+                    "c61.aa",
+                    "c61.t",
+                    "com.tencent.mm.modelbase.p0",
+                    "com.tencent.mm.pluginsdk.ui.span.z0",
+                    "com.tencent.mm.ui.chatting.viewitems.un",
+                    "wn5.d",
+                    "com.tencent.mm.autogen.events.ScrollChattingUIConversationListEvent",
+                    "b",
+                    "v",
+                    "k4",
+                    "V2",
+                    "D0",
+                    "j",
+                    "P0",
+                    "g2",
+                    "L0",
+                    "t1",
+                    "c1",
+                    "f1",
+                    "k1",
+                    "s1",
+                    "w3",
+                    "q1",
+                    "z",
+                    "c",
+                    "a",
+                    "d",
+                    "b",
+                    "b",
+                    "c",
+                    "g",
+                    "a",
+                    "c",
+                    "b",
+                    "e"
+            )
+    };
+
+    static VersionSpec findVersionSpec(String versionName, long versionCode) {
+        if (versionName == null) return null;
+        for (VersionSpec spec : SUPPORTED_VERSIONS) {
+            if (spec.versionCode == versionCode && spec.versionName.equals(versionName)) {
+                return spec;
+            }
+        }
+        return null;
+    }
+
+    static String supportedVersionsSummary() {
+        StringBuilder builder = new StringBuilder();
+        for (int i = 0; i < SUPPORTED_VERSIONS.length; i++) {
+            if (i > 0) builder.append(" / ");
+            VersionSpec spec = SUPPORTED_VERSIONS[i];
+            builder.append(spec.versionName).append(" (").append(spec.versionCode).append(')');
+        }
+        return builder.toString();
+    }
 
     private static final String TAG = "WeChatAntiRecall";
     private static final int CACHE_LIMIT = 512;
@@ -97,18 +202,20 @@ public final class WeChatAntiRecall extends XposedModule {
             long versionCode = Build.VERSION.SDK_INT >= Build.VERSION_CODES.P
                     ? info.getLongVersionCode() : info.versionCode;
             this.info("loading for WeChat " + info.versionName + " (" + versionCode + ")");
-            if (!SUPPORTED_VERSION.equals(info.versionName)
-                    || SUPPORTED_VERSION_CODE != versionCode) {
+            VersionSpec spec = findVersionSpec(info.versionName, versionCode);
+            if (spec == null) {
                 this.info("unsupported version; business hooks are not installed");
                 return;
             }
 
-            ReflectionCache cache = ReflectionCache.resolve(loader);
+            ReflectionCache cache = ReflectionCache.resolve(loader, spec);
             reflection = cache;
             hookNativeLocatorSpan(cache);
             hookSystemMessageRenderer(cache);
             hookRevokeHandler(cache);
-            this.info("hooks installed at Application.attach: recall path + native locator");
+            this.info("hooks installed at Application.attach for WeChat "
+                    + spec.versionName + " (" + spec.versionCode
+                    + "): recall path + native locator");
         } catch (Throwable error) {
             failure("business hook installation failed", error);
         }
@@ -266,6 +373,9 @@ public final class WeChatAntiRecall extends XposedModule {
             Object event = cache.eventConstructor.newInstance();
             Object payload = cache.eventPayloadField.get(event);
             cache.payloadTalkerField.set(payload, target.talker);
+            if (cache.payloadMsgTalkerField != null) {
+                cache.payloadMsgTalkerField.set(payload, target.talker);
+            }
             cache.payloadLocalIdField.setLong(payload, target.localId);
             invoke(cache.eventPublish, event);
             info("native locator dispatched targetLocalId=" + target.localId);
@@ -399,7 +509,134 @@ public final class WeChatAntiRecall extends XposedModule {
         }
     }
 
+    static final class VersionSpec {
+        final String versionName;
+        final long versionCode;
+        final String messageClass;
+        final String messageStorageClass;
+        final String coreClass;
+        final String messageLogicClass;
+        final String consumerClass;
+        final String envelopeClass;
+        final String spanClass;
+        final String rendererClass;
+        final String rendererItemClass;
+        final String eventClass;
+        final String coreGetInstance;
+        final String coreGetStorage;
+        final String storageFindMessage;
+        final String messageIsNativeRevokeProcessed;
+        final String messageIsSend;
+        final String messageGetContent;
+        final String messageGetTalker;
+        final String messageGetMsgSource;
+        final String messageGetReserved;
+        final String messageSetTalker;
+        final String messageSetContent;
+        final String messageSetCreateTime;
+        final String messageSetIsSend;
+        final String messageSetStatus;
+        final String messageSetMsgSource;
+        final String messageSetReserved;
+        final String insertMessage;
+        final String revokeMethod;
+        final String rendererMethod;
+        final String itemHolderField;
+        final String holderMessageField;
+        final String neatTextViewField;
+        final String neatTextSetterMethod;
+        final String eventPayloadField;
+        final String payloadTalkerField;
+        final String payloadMsgTalkerField;
+        final String payloadLocalIdField;
+        final String eventPublish;
+
+        VersionSpec(
+                String versionName,
+                long versionCode,
+                String messageClass,
+                String messageStorageClass,
+                String coreClass,
+                String messageLogicClass,
+                String consumerClass,
+                String envelopeClass,
+                String spanClass,
+                String rendererClass,
+                String rendererItemClass,
+                String eventClass,
+                String coreGetInstance,
+                String coreGetStorage,
+                String storageFindMessage,
+                String messageIsNativeRevokeProcessed,
+                String messageIsSend,
+                String messageGetContent,
+                String messageGetTalker,
+                String messageGetMsgSource,
+                String messageGetReserved,
+                String messageSetTalker,
+                String messageSetContent,
+                String messageSetCreateTime,
+                String messageSetIsSend,
+                String messageSetStatus,
+                String messageSetMsgSource,
+                String messageSetReserved,
+                String insertMessage,
+                String revokeMethod,
+                String rendererMethod,
+                String itemHolderField,
+                String holderMessageField,
+                String neatTextViewField,
+                String neatTextSetterMethod,
+                String eventPayloadField,
+                String payloadTalkerField,
+                String payloadMsgTalkerField,
+                String payloadLocalIdField,
+                String eventPublish) {
+            this.versionName = versionName;
+            this.versionCode = versionCode;
+            this.messageClass = messageClass;
+            this.messageStorageClass = messageStorageClass;
+            this.coreClass = coreClass;
+            this.messageLogicClass = messageLogicClass;
+            this.consumerClass = consumerClass;
+            this.envelopeClass = envelopeClass;
+            this.spanClass = spanClass;
+            this.rendererClass = rendererClass;
+            this.rendererItemClass = rendererItemClass;
+            this.eventClass = eventClass;
+            this.coreGetInstance = coreGetInstance;
+            this.coreGetStorage = coreGetStorage;
+            this.storageFindMessage = storageFindMessage;
+            this.messageIsNativeRevokeProcessed = messageIsNativeRevokeProcessed;
+            this.messageIsSend = messageIsSend;
+            this.messageGetContent = messageGetContent;
+            this.messageGetTalker = messageGetTalker;
+            this.messageGetMsgSource = messageGetMsgSource;
+            this.messageGetReserved = messageGetReserved;
+            this.messageSetTalker = messageSetTalker;
+            this.messageSetContent = messageSetContent;
+            this.messageSetCreateTime = messageSetCreateTime;
+            this.messageSetIsSend = messageSetIsSend;
+            this.messageSetStatus = messageSetStatus;
+            this.messageSetMsgSource = messageSetMsgSource;
+            this.messageSetReserved = messageSetReserved;
+            this.insertMessage = insertMessage;
+            this.revokeMethod = revokeMethod;
+            this.rendererMethod = rendererMethod;
+            this.itemHolderField = itemHolderField;
+            this.holderMessageField = holderMessageField;
+            this.neatTextViewField = neatTextViewField;
+            this.neatTextSetterMethod = neatTextSetterMethod;
+            this.eventPayloadField = eventPayloadField;
+            this.payloadTalkerField = payloadTalkerField;
+            this.payloadMsgTalkerField = payloadMsgTalkerField;
+            this.payloadLocalIdField = payloadLocalIdField;
+            this.eventPublish = eventPublish;
+        }
+    }
+
     private static final class ReflectionCache {
+        final VersionSpec spec;
         final Constructor<?> messageConstructor;
         final Constructor<?> spanConstructor;
         final Constructor<?> eventConstructor;
@@ -441,47 +678,51 @@ public final class WeChatAntiRecall extends XposedModule {
         volatile Field neatTextViewField;
         final Field eventPayloadField;
         final Field payloadTalkerField;
+        final Field payloadMsgTalkerField;
         final Field payloadLocalIdField;
 
-        private ReflectionCache(ClassLoader loader) throws Exception {
-            Class<?> messageClass = load(loader, "com.tencent.mm.storage.y8");
-            Class<?> messageStorageClass = load(loader, "com.tencent.mm.storage.a9");
-            Class<?> coreClass = load(loader, "iy0.c9");
-            Class<?> messageLogicClass = load(loader, "iy0.v9");
-            Class<?> consumerClass = load(loader, "iy0.u");
-            Class<?> envelopeClass = load(loader, "com.tencent.mm.modelbase.p0");
-            Class<?> spanClass = load(loader, "com.tencent.mm.pluginsdk.ui.span.z0");
-            Class<?> rendererClass = load(loader, "com.tencent.mm.ui.chatting.viewitems.xo");
-            Class<?> eventClass = load(loader,
-                    "com.tencent.mm.autogen.events.ScrollChattingUIConversationListEvent");
+        private ReflectionCache(ClassLoader loader, VersionSpec spec) throws Exception {
+            this.spec = spec;
+            Class<?> messageClass = load(loader, spec.messageClass);
+            Class<?> messageStorageClass = load(loader, spec.messageStorageClass);
+            Class<?> coreClass = load(loader, spec.coreClass);
+            Class<?> messageLogicClass = load(loader, spec.messageLogicClass);
+            Class<?> consumerClass = load(loader, spec.consumerClass);
+            Class<?> envelopeClass = load(loader, spec.envelopeClass);
+            Class<?> spanClass = load(loader, spec.spanClass);
+            Class<?> rendererClass = load(loader, spec.rendererClass);
+            Class<?> eventClass = load(loader, spec.eventClass);
 
             messageConstructor = constructor(messageClass);
             spanConstructor = constructor(spanClass);
             eventConstructor = constructor(eventClass);
 
-            coreGetInstance = method(coreClass, "b");
-            coreGetStorage = method(coreGetInstance.getReturnType(), "v");
-            storageFindMessage = method(messageStorageClass, "f3", String.class, long.class);
+            coreGetInstance = method(coreClass, spec.coreGetInstance);
+            coreGetStorage = method(coreGetInstance.getReturnType(), spec.coreGetStorage);
+            storageFindMessage = method(messageStorageClass, spec.storageFindMessage,
+                    String.class, long.class);
             messageGetId = method(messageClass, "getMsgId");
             messageGetType = method(messageClass, "getType");
             messageGetCreateTime = method(messageClass, "getCreateTime");
-            messageIsNativeRevokeProcessed = method(messageClass, "U2");
-            messageIsSend = method(messageClass, "E0");
-            messageGetContent = method(messageClass, "j");
-            messageGetTalker = method(messageClass, "Q0");
-            messageGetMsgSource = method(messageClass, "f2");
-            messageGetReserved = method(messageClass, "L0");
-            messageSetTalker = method(messageClass, "I1", String.class);
-            messageSetContent = method(messageClass, "h1", String.class);
+            messageIsNativeRevokeProcessed = method(messageClass,
+                    spec.messageIsNativeRevokeProcessed);
+            messageIsSend = method(messageClass, spec.messageIsSend);
+            messageGetContent = method(messageClass, spec.messageGetContent);
+            messageGetTalker = method(messageClass, spec.messageGetTalker);
+            messageGetMsgSource = method(messageClass, spec.messageGetMsgSource);
+            messageGetReserved = method(messageClass, spec.messageGetReserved);
+            messageSetTalker = method(messageClass, spec.messageSetTalker, String.class);
+            messageSetContent = method(messageClass, spec.messageSetContent, String.class);
             messageSetType = method(messageClass, "setType", int.class);
-            messageSetCreateTime = method(messageClass, "i1", long.class);
-            messageSetIsSend = method(messageClass, "n1", int.class);
-            messageSetStatus = method(messageClass, "D1", int.class);
-            messageSetMsgSource = method(messageClass, "w3", String.class);
-            messageSetReserved = method(messageClass, "z1", String.class);
-            insertMessage = method(messageLogicClass, "x", messageClass);
-            revokeMethod = findRevokeMethod(consumerClass, envelopeClass);
-            rendererMethod = findRendererMethod(rendererClass);
+            messageSetCreateTime = method(messageClass, spec.messageSetCreateTime, long.class);
+            messageSetIsSend = method(messageClass, spec.messageSetIsSend, int.class);
+            messageSetStatus = method(messageClass, spec.messageSetStatus, int.class);
+            messageSetMsgSource = method(messageClass, spec.messageSetMsgSource, String.class);
+            messageSetReserved = method(messageClass, spec.messageSetReserved, String.class);
+            insertMessage = method(messageLogicClass, spec.insertMessage, messageClass);
+            revokeMethod = findRevokeMethod(consumerClass, spec.revokeMethod, envelopeClass);
+            rendererMethod = findRendererMethod(rendererClass, spec.rendererMethod,
+                    spec.rendererItemClass);
 
             spanOnClick = method(spanClass, "onClick", View.class);
             spanGetTag = method(spanClass, "getTag");
@@ -490,21 +731,23 @@ public final class WeChatAntiRecall extends XposedModule {
             spanSetTag = compatibleMethod(spanClass, "setTag", Object.class);
             spanSetContext = compatibleMethod(spanClass, "setContext", Context.class);
 
-            itemHolderField = field(rendererMethod.getParameterTypes()[3], "d");
-            holderMessageField = field(itemHolderField.getType(), "b");
-            // xo declares its first parameter as the g0 base holder, while the actual
-            // field b lives on the concrete holder. Resolve that one field lazily from
-            // the first rendered system row, then reuse it for subsequent bindings.
+            itemHolderField = field(rendererMethod.getParameterTypes()[3], spec.itemHolderField);
+            holderMessageField = field(itemHolderField.getType(), spec.holderMessageField);
+            // The system item renderer declares its first parameter as the base holder, while
+            // the NeatTextView field lives on the concrete holder. Resolve that field lazily
+            // from the first rendered system row, then reuse it for subsequent bindings.
             neatTextSetText = null;
 
-            eventPayloadField = field(eventClass, "g");
-            payloadTalkerField = field(eventPayloadField.getType(), "a");
-            payloadLocalIdField = field(eventPayloadField.getType(), "b");
-            eventPublish = method(eventClass, "e");
+            eventPayloadField = field(eventClass, spec.eventPayloadField);
+            payloadTalkerField = field(eventPayloadField.getType(), spec.payloadTalkerField);
+            payloadMsgTalkerField = spec.payloadMsgTalkerField == null
+                    ? null : field(eventPayloadField.getType(), spec.payloadMsgTalkerField);
+            payloadLocalIdField = field(eventPayloadField.getType(), spec.payloadLocalIdField);
+            eventPublish = method(eventClass, spec.eventPublish);
         }
 
-        static ReflectionCache resolve(ClassLoader loader) throws Exception {
-            return new ReflectionCache(loader);
+        static ReflectionCache resolve(ClassLoader loader, VersionSpec spec) throws Exception {
+            return new ReflectionCache(loader, spec);
         }
 
         Object getMessageStorage() throws Throwable {
@@ -519,7 +762,7 @@ public final class WeChatAntiRecall extends XposedModule {
                 synchronized (this) {
                     value = neatTextViewField;
                     if (value == null || !value.getDeclaringClass().isInstance(rowHolder)) {
-                        value = field(rowHolder.getClass(), "b");
+                        value = field(rowHolder.getClass(), spec.neatTextViewField);
                         neatTextViewField = value;
                     }
                 }
@@ -533,7 +776,8 @@ public final class WeChatAntiRecall extends XposedModule {
                 synchronized (this) {
                     value = neatTextSetText;
                     if (value == null || !value.getDeclaringClass().isInstance(neatTextView)) {
-                        value = findNeatTextSetter(neatTextView.getClass());
+                        value = findNeatTextSetter(neatTextView.getClass(),
+                                spec.neatTextSetterMethod);
                         neatTextSetText = value;
                     }
                 }
@@ -602,10 +846,11 @@ public final class WeChatAntiRecall extends XposedModule {
             throw new NoSuchFieldException(type.getName() + '#' + name);
         }
 
-        private static Method findRevokeMethod(Class<?> type, Class<?> envelopeClass)
+        private static Method findRevokeMethod(
+                Class<?> type, String methodName, Class<?> envelopeClass)
                 throws NoSuchMethodException {
             try {
-                return method(type, "g", String.class, long.class, envelopeClass,
+                return method(type, methodName, String.class, long.class, envelopeClass,
                         String.class, String.class, String.class);
             } catch (NoSuchMethodException ignored) {
                 for (Method candidate : type.getDeclaredMethods()) {
@@ -627,14 +872,16 @@ public final class WeChatAntiRecall extends XposedModule {
             }
         }
 
-        private static Method findRendererMethod(Class<?> type) throws NoSuchMethodException {
+        private static Method findRendererMethod(
+                Class<?> type, String methodName, String itemClassName)
+                throws NoSuchMethodException {
             for (Method candidate : type.getDeclaredMethods()) {
                 Class<?>[] p = candidate.getParameterTypes();
-                if (candidate.getName().equals("a")
+                if (candidate.getName().equals(methodName)
                         && candidate.getReturnType() == void.class
                         && p.length == 5
                         && p[4] == String.class
-                        && p[3].getName().equals("n95.d")) {
+                        && p[3].getName().equals(itemClassName)) {
                     candidate.setAccessible(true);
                     return candidate;
                 }
@@ -642,11 +889,12 @@ public final class WeChatAntiRecall extends XposedModule {
             throw new NoSuchMethodException(type.getName() + " renderer");
         }
 
-        private static Method findNeatTextSetter(Class<?> type) throws NoSuchMethodException {
+        private static Method findNeatTextSetter(Class<?> type, String methodName)
+                throws NoSuchMethodException {
             for (Class<?> current = type; current != null; current = current.getSuperclass()) {
                 for (Method candidate : current.getDeclaredMethods()) {
                     Class<?>[] p = candidate.getParameterTypes();
-                    if (candidate.getName().equals("c")
+                    if (candidate.getName().equals(methodName)
                             && p.length == 3
                             && CharSequence.class.isAssignableFrom(p[0])
                             && p[1] == TextView.BufferType.class

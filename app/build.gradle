@@ -18,8 +18,8 @@ android {
         applicationId "io.github.yylsping.wechatantirecall"
         minSdk 27
         targetSdk 35
-        versionCode 16
-        versionName "1.4.2-wechat-8.0.69"
+        versionCode 17
+        versionName "1.5.0-wechat-8.0.80"
     }
 
     signingConfigs {

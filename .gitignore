@@ -20,7 +20,13 @@ keystore.properties
 *.pem
 *.key
 
+# Root Markdown is private by default; README is public.
+/*.md
+!/README.md
+
 # Local release artifacts
+history-apks/
+analysis/
 *.apk
 *.aab
 *-source.zip

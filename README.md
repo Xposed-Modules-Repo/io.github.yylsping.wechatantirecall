@@ -1,6 +1,6 @@
 # WeChat Anti-Recall
 
-面向微信 `8.0.69`（versionCode `3022`）的 LSPosed 防撤回模块，基于 libxposed Modern API 102。
+面向微信 `8.0.69`（versionCode `3022`）与 `8.0.80`（versionCode `3202`）的 LSPosed 防撤回模块，基于 libxposed Modern API 102。
 
 ## 功能
 
@@ -14,10 +14,10 @@
 
 | 项目 | 要求 |
 | --- | --- |
-| 目标应用 | 微信 8.0.69（3022） |
+| 目标应用 | 微信 8.0.69（3022）、8.0.80（3202） |
 | Android | 8.1（API 27）及以上 |
 | 框架 | 支持 libxposed Modern API 102 的 LSPosed |
-| 模块版本 | 1.4.2（versionCode 16） |
+| 模块版本 | 1.5.0（versionCode 17） |
 
 模块依赖微信内部类与方法签名，不支持其他微信版本。版本不匹配时不会安装业务 Hook。
 
